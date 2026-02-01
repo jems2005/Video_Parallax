@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyTube Player - Event-Driven Programming</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f0f0f;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* Hero Section with Parallax */
+        .hero-section {
+            position: relative;
+            height: 400px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .parallax-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url(media/bg.jpg);
+            background-size: cover;
+            background-position: center;
+            will-change: transform;
+        }
+
+        .hero-title {
+            position: relative;
+            z-index: 2;
+            font-size: 4rem;
+            font-weight: bold;
+            text-shadow: 2px 2px 20px rgba(0, 0, 0, 0.5);
+            animation: fadeIn 1s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            transition: margin-left 0.3s ease;
+        }
+
+        .main-content.sidebar-open {
+            margin-left: 320px;
+        }
+
+        /* Video Player Section */
+        .video-section {
+            background-color: #1f1f1f;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            display: block;
+            border-radius: 8px;
+        }
+
+        .video-info {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #272727;
+            border-radius: 8px;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .status-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 20px;
+            background-color: #3f3f3f;
+        }
+
+        .status-text.playing {
+            background-color: #065f46;
+            color: #10b981;
+        }
+
+        .status-text.paused {
+            background-color: #713f12;
+            color: #fbbf24;
+        }
+
+        .status-text.ended {
+            background-color: #7f1d1d;
+            color: #ef4444;
+        }
+
+        .volume-display {
+            font-size: 1.1rem;
+            padding: 8px 16px;
+            background-color: #3f3f3f;
+            border-radius: 20px;
+        }
+
+        /* Sidebar Toggle Button */
+        .sidebar-toggle {
+            position: fixed;
+            left: 20px;
+            top: 420px;
+            z-index: 1000;
+            background-color: #3f3f3f;
+            color: #fff;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-toggle:hover {
+            background-color: #525252;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            left: -340px;
+            top: 0;
+            width: 320px;
+            height: 100vh;
+            background-color: #1f1f1f;
+            padding: 20px;
+            overflow-y: auto;
+            transition: left 0.3s ease;
+            z-index: 999;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .sidebar.open {
+            left: 0;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #3f3f3f;
+            padding-bottom: 10px;
+        }
+
+        .suggested-video {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #272727;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .suggested-video.active {
+            background-color: #667eea;
+            border: 2px solid #764ba2;
+        }
+
+        .suggested-video:hover {
+            background-color: #3f3f3f;
+        }
+
+        .suggested-video.active:hover {
+            background-color: #7c8ff0;
+        }
+
+        .suggested-video img {
+            width: 120px;
+            height: 68px;
+            object-fit: cover;
+            border-radius: 4px;
+            background-color: #3f3f3f;
+        }
+
+        .suggested-video-info {
+            flex: 1;
+        }
+
+        .suggested-video-title {
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+            line-height: 1.3;
+        }
+
+        .suggested-video-channel {
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+
+        /* Event Log Section */
+        .event-log-section {
+            background-color: #1f1f1f;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .event-log-section h3 {
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #3f3f3f;
+            padding-bottom: 10px;
+        }
+
+        .event-log {
+            background-color: #0a0a0a;
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .event-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid #272727;
+            animation: slideIn 0.3s ease;
+        }
+
+        .event-entry:last-child {
+            border-bottom: none;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .event-entry.play {
+            color: #10b981;
+        }
+
+        .event-entry.pause {
+            color: #fbbf24;
+        }
+
+        .event-entry.ended {
+            color: #ef4444;
+        }
+
+        .event-entry.volume {
+            color: #3b82f6;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1f1f1f;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f3f;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #525252;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .hero-title {
+                font-size: 2.5rem;
+            }
+
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                left: -100%;
+            }
+
+            .main-content.sidebar-open {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero Section with Parallax -->
+    <div class="hero-section">
+        <div class="parallax-bg" id="parallaxBg"></div>
+        <h1 class="hero-title">MyTube Player</h1>
+    </div>
+
+    <!-- Sidebar Toggle Button -->
+    <button class="sidebar-toggle" id="sidebarToggle">
+        <span style="font-size: 1.2rem;">☰</span>
+        <span>Menu</span>
+    </button>
+
+    <!-- Main Container -->
+    <div class="container">
+        <div class="main-content" id="mainContent">
+            <!-- Video Player Section -->
+            <div class="video-section">
+                <div class="video-wrapper">
+                    <video id="videoPlayer" controls>
+                        <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                </div>
+                <div class="video-info">
+                    <div class="status-bar">
+                        <div class="status-text" id="statusText">Paused</div>
+                        <div class="volume-display" id="volumeDisplay">Volume: 60%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log Section -->
+            <div class="event-log-section">
+                <h3>🎬 Event Log</h3>
+                <div class="event-log" id="eventLog">
+                    <div class="event-entry">Welcome! Interact with the video player to see events logged here.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <h3>📺 Suggested Videos</h3>
+        <div class="suggested-video" data-video-src="media/video1.mp4">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='68'%3E%3Crect fill='%23667eea' width='120' height='68'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='12'%3EVideo 1%3C/text%3E%3C/svg%3E" alt="Suggested Video 1">
+            <div class="suggested-video-info">
+                <div class="suggested-video-title">Nature at its finest</div>
+                <div class="suggested-video-channel">Daily dose of Internet • 1M views</div>
+            </div>
+        </div>
+        <div class="suggested-video" data-video-src="media/video2.mp4">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='68'%3E%3Crect fill='%23764ba2' width='120' height='68'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='12'%3EVideo 2%3C/text%3E%3C/svg%3E" alt="Suggested Video 2">
+            <div class="suggested-video-info">
+                <div class="suggested-video-title">Nature trip</div>
+                <div class="suggested-video-channel">Orange Studios • 500K views</div>
+            </div>
+        </div>
+        <div class="suggested-video" data-video-src="media/video3.mp4">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='68'%3E%3Crect fill='%23f093fb' width='120' height='68'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='12'%3EVideo 3%3C/text%3E%3C/svg%3E" alt="Suggested Video 3">
+            <div class="suggested-video-info">
+                <div class="suggested-video-title">Little Things That Matter</div>
+                <div class="suggested-video-channel">Google • 750K views</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get DOM elements
+        const video = document.getElementById('videoPlayer');
+        const statusText = document.getElementById('statusText');
+        const volumeDisplay = document.getElementById('volumeDisplay');
+        const eventLog = document.getElementById('eventLog');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const mainContent = document.getElementById('mainContent');
+        const parallaxBg = document.getElementById('parallaxBg');
+
+        // Set initial volume
+        video.volume = 0.6;
+
+        // Function to log events
+        function logEvent(message, eventType) {
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `event-entry ${eventType}`;
+            entry.innerHTML = `<strong>■ ${message}</strong> <span style="color: #888; font-size: 0.85em;">(${timestamp})</span>`;
+            eventLog.insertBefore(entry, eventLog.firstChild);
+            
+            // Keep only the last 50 entries
+            if (eventLog.children.length > 50) {
+                eventLog.removeChild(eventLog.lastChild);
+            }
+        }
+
+        // Update status text with styling
+        function updateStatus(status) {
+            statusText.textContent = status;
+            statusText.className = 'status-text';
+            
+            if (status === 'Playing') {
+                statusText.classList.add('playing');
+            } else if (status === 'Paused') {
+                statusText.classList.add('paused');
+            } else if (status === 'Ended') {
+                statusText.classList.add('ended');
+            }
+        }
+
+        // Video Event Listeners
+        video.addEventListener('play', () => {
+            logEvent('PLAY event fired', 'play');
+            updateStatus('Playing');
+        });
+
+        video.addEventListener('pause', () => {
+            logEvent('PAUSE event fired', 'pause');
+            updateStatus('Paused');
+        });
+
+        video.addEventListener('ended', () => {
+            logEvent('ENDED event fired', 'ended');
+            updateStatus('Ended');
+        });
+
+        video.addEventListener('volumechange', () => {
+            const volumePercentage = Math.round(video.volume * 100);
+            volumeDisplay.textContent = `Volume: ${volumePercentage}%`;
+            logEvent(`VOLUME CHANGE event fired: ${volumePercentage}%`, 'volume');
+        });
+
+        // Additional video events for better logging
+        video.addEventListener('loadeddata', () => {
+            logEvent('Video loaded and ready to play', 'info');
+        });
+
+        video.addEventListener('timeupdate', () => {
+            // Only log every 10 seconds to avoid spam
+            const currentTime = Math.floor(video.currentTime);
+            if (currentTime % 10 === 0 && currentTime > 0) {
+                const minutes = Math.floor(currentTime / 60);
+                const seconds = currentTime % 60;
+                logEvent(`Playing at ${minutes}:${seconds.toString().padStart(2, '0')}`, 'info');
+            }
+        });
+
+        // Sidebar Toggle
+        sidebarToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            mainContent.classList.toggle('sidebar-open');
+            
+            if (sidebar.classList.contains('open')) {
+                sidebarToggle.innerHTML = '<span style="font-size: 1.2rem;">✕</span><span>Close</span>';
+                logEvent('Sidebar opened', 'info');
+            } else {
+                sidebarToggle.innerHTML = '<span style="font-size: 1.2rem;">☰</span><span>Menu</span>';
+                logEvent('Sidebar closed', 'info');
+            }
+        });
+
+        // Parallax Effect
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const parallaxSpeed = 0.5;
+            parallaxBg.style.transform = `translateY(${scrolled * parallaxSpeed}px)`;
+        });
+
+        // Add click events to suggested videos
+        const suggestedVideos = document.querySelectorAll('.suggested-video');
+        
+        // Mark first video as active initially
+        suggestedVideos[0].classList.add('active');
+        
+        suggestedVideos.forEach((videoItem, index) => {
+            videoItem.addEventListener('click', () => {
+                const videoTitle = videoItem.querySelector('.suggested-video-title').textContent;
+                const videoSrc = videoItem.getAttribute('data-video-src');
+                
+                // Remove active class from all videos
+                suggestedVideos.forEach(v => v.classList.remove('active'));
+                
+                // Add active class to clicked video
+                videoItem.classList.add('active');
+                
+                // Change the video source
+                video.src = videoSrc;
+                
+                // Load and play the new video
+                video.load();
+                video.play();
+                
+                // Log the event
+                logEvent(`Switched to: "${videoTitle}"`, 'play');
+                
+                // Scroll to video player
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+                
+                // Close sidebar on mobile
+                if (window.innerWidth <= 768) {
+                    sidebar.classList.remove('open');
+                    mainContent.classList.remove('sidebar-open');
+                    sidebarToggle.innerHTML = '<span style="font-size: 1.2rem;">☰</span><span>Menu</span>';
+                }
+            });
+        });
+
+        // Log initial page load
+        window.addEventListener('load', () => {
+            logEvent('Page loaded successfully', 'info');
+        });
+    </script>
+</body>
+</html>
